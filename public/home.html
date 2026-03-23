@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ace Dashboard | Premium Task Management</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="dashboard-page">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-icon">
+                <i class="fas fa-bolt" style="color: white;"></i>
+            </div>
+            <h1>AceTask</h1>
+        </div>
+        
+        <nav class="nav-links">
+            <a href="#" class="nav-item active" data-view="dashboard">
+                <i class="fas fa-th-large"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="#" class="nav-item" data-view="daily-tasks">
+                <i class="fas fa-sun"></i>
+                <span>Daily Task</span>
+            </a>
+            <a href="#" class="nav-item" data-view="task-list">
+                <i class="fas fa-list-ul"></i>
+                <span>Task List</span>
+            </a>
+            <a href="#" class="nav-item" data-view="kanban">
+                <i class="fas fa-columns"></i>
+                <span>Kanban</span>
+            </a>
+            <a href="#" class="nav-item" data-view="calendar">
+                <i class="fas fa-calendar-alt"></i>
+                <span>Calendar</span>
+            </a>
+            <a href="#" class="nav-item" data-view="analytics">
+                <i class="fas fa-chart-line"></i>
+                <span>Analytics</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="user-profile-mini" id="profileToggle">
+                <div class="avatar-mini" id="userAvatar">U</div>
+                <div class="user-info-mini">
+                    <span class="name" id="userName">User Name</span>
+                    <span class="status">Pro Member</span>
+                </div>
+                <i class="fas fa-chevron-up" style="opacity: 0.5;"></i>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Wrapper -->
+    <main class="main-wrapper">
+        <header class="top-bar">
+            <div class="search-bar" style="position: relative;">
+                <i class="fas fa-search" style="color: var(--text-muted);"></i>
+                <input type="text" id="globalSearchInput" placeholder="Search tasks by name or day..." autocomplete="off">
+                <!-- Search Results Dropdown -->
+                <div id="searchDropdown" style="display: none; position: absolute; top: 120%; left: 0; width: 100%; background: rgba(255,255,255,0.98); border: 1px solid rgba(0,0,0,0.1); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); z-index: 1000; overflow: hidden; flex-direction: column;">
+                    <div id="searchResultsList" style="max-height: 350px; overflow-y: auto;">
+                        <!-- Results injected here -->
+                    </div>
+                </div>
+            </div>
+            
+            <div id="liveClock" style="font-size: 1.125rem; font-weight: 700; color: var(--text-main); letter-spacing: 1px; background: rgba(255,255,255,0.5); padding: 0.5rem 1rem; border-radius: 20px; border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                00:00:00 AM
+            </div>
+
+            <div class="header-actions" style="position: relative;">
+                <button class="icon-btn" onclick="document.getElementById('audioUpload').click()" title="Upload Custom Alarm Music">
+                    <i class="fas fa-music"></i>
+                </button>
+                <input type="file" id="audioUpload" accept="audio/*" style="display: none;">
+                
+                <button class="icon-btn" id="notificationBtn">
+                    <i class="far fa-bell"></i>
+                    <span class="notification-dot" id="notificationDot" style="display: none;"></span>
+                </button>
+
+                <!-- Notification Dropdown -->
+                <div id="notificationDropdown" style="display: none; position: absolute; top: 120%; right: 0; width: 320px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(0,0,0,0.1); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); z-index: 1000; overflow: hidden; flex-direction: column;">
+                    <div style="padding: 1rem; border-bottom: 1px solid rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center;">
+                        <h4 style="font-weight: 700; margin: 0;">Active Alarms</h4>
+                        <span id="activeAlarmsCount" style="background: var(--primary); color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 700;">0</span>
+                    </div>
+                    <div id="notificationList" style="max-height: 300px; overflow-y: auto;">
+                        <!-- Alarms injected here -->
+                    </div>
+                </div>
+                <button class="btn btn-primary" id="createNewBtn">
+                    <i class="fas fa-plus"></i>
+                    <span>New Task</span>
+                </button>
+                <button class="icon-btn" id="logoutBtn" title="Logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- View: Dashboard -->
+        <div id="dashboard" class="view-container active fade-in">
+            <div class="view-header">
+                <h2 id="welcomeText">Dashboard</h2>
+                <p>Welcome back! Here's what's happening today.</p>
+            </div>
+
+            <div class="dashboard-grid">
+                <!-- Simple stats -->
+                <div class="glass-card stat-card clickable" id="stat-total">
+                    <h3 style="color: var(--text-muted); font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem;">Total Tasks</h3>
+                    <p style="font-size: 1.5rem; font-weight: 700;" id="totalTasksCount">0</p>
+                </div>
+                <div class="glass-card stat-card clickable" id="stat-pending">
+                    <h3 style="color: var(--text-muted); font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem;">Pending</h3>
+                    <p style="font-size: 1.5rem; font-weight: 700; color: var(--accent-orange);" id="pendingTasksCount">0</p>
+                </div>
+                <div class="glass-card stat-card clickable" id="stat-completed">
+                    <h3 style="color: var(--text-muted); font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem;">Completed</h3>
+                    <p style="font-size: 1.5rem; font-weight: 700; color: var(--accent-green);" id="completedTasksCount">0</p>
+                </div>
+                <div class="glass-card stat-card">
+                    <h3 style="color: var(--text-muted); font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem;">Efficiency</h3>
+                    <p style="font-size: 1.5rem; font-weight: 700; color: var(--primary);" id="efficiencyRate">0%</p>
+                </div>
+
+                <div class="glass-card main-chart-card">
+                    <h3 style="font-weight: 700; margin-bottom: 1rem;">Productivity Overview</h3>
+                    <canvas id="productivityChart" height="250"></canvas>
+                </div>
+
+                <div class="glass-card side-pie-card">
+                    <h3 style="font-weight: 700; margin-bottom: 1rem;">Task Status</h3>
+                    <canvas id="statusChart" height="250"></canvas>
+                </div>
+
+                <div class="glass-card task-list-card" style="grid-column: span 12;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                        <h3 style="font-weight: 700;">Recent Tasks</h3>
+                        <a href="#" style="color: var(--primary); font-size: 0.875rem; font-weight: 600; text-decoration: none;" id="viewAllTasks">View All</a>
+                    </div>
+                    <div id="recentTasksList" class="task-list">
+                        <!-- Tasks will be injected here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Daily Task -->
+        <div id="daily-tasks" class="view-container fade-in">
+            <div class="view-header" style="display: flex; justify-content: space-between; align-items: flex-end;">
+                <div>
+                    <h2>Daily Task</h2>
+                    <p>Focus on what matters today.</p>
+                </div>
+                <button class="btn btn-secondary" onclick="document.getElementById('taskModal').classList.add('active')">
+                    <i class="fas fa-plus"></i> New Task
+                </button>
+            </div>
+            <div id="dailyTasksContainer" class="daily-tasks-grid" style="margin-top: 1.5rem;">
+                <!-- Tasks injected here -->
+            </div>
+        </div>
+
+        <!-- View: Task List -->
+        <div id="task-list" class="view-container fade-in">
+            <div class="view-header">
+                <h2>Task List</h2>
+                <p>Manage and organize your tasks in detail.</p>
+            </div>
+            <div class="glass-card">
+                <table class="data-table" id="tasksTable">
+                    <thead>
+                        <tr>
+                            <th>Task Name</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tasksTableBody">
+                        <!-- Rows injected here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- View: Kanban -->
+        <div id="kanban" class="view-container fade-in">
+            <div class="view-header">
+                <h2>Kanban Board</h2>
+                <p>Visual workflow management.</p>
+            </div>
+            <div class="kanban-board">
+                <div class="kanban-column" data-status="pending">
+                    <div class="column-header">
+                        <h3><i class="far fa-circle" style="color: var(--text-muted); margin-right: 0.5rem;"></i> TO DO</h3>
+                        <span class="count" id="count-todo">0</span>
+                    </div>
+                    <div class="kanban-tasks-container" id="kanban-todo"></div>
+                </div>
+                <div class="kanban-column" data-status="completed">
+                    <div class="column-header">
+                        <h3><i class="fas fa-check-circle" style="color: var(--accent-green); margin-right: 0.5rem;"></i> COMPLETED</h3>
+                        <span class="count" id="count-completed">0</span>
+                    </div>
+                    <div class="kanban-tasks-container" id="kanban-completed"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Calendar -->
+        <div id="calendar" class="view-container fade-in">
+            <div class="view-header">
+                <h2>Calendar</h2>
+                <p>Your schedule at a glance.</p>
+            </div>
+            <div class="glass-card">
+                <div class="calendar-header-nav">
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="calendar-nav-btn" id="prevYear"><i class="fas fa-angle-double-left"></i></button>
+                        <button class="calendar-nav-btn" id="prevMonth"><i class="fas fa-angle-left"></i></button>
+                    </div>
+                    <div class="current-month-display clickable-heading" id="currentMonthYear">Month Year</div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="calendar-nav-btn" id="nextMonth"><i class="fas fa-angle-right"></i></button>
+                        <button class="calendar-nav-btn" id="nextYear"><i class="fas fa-angle-double-right"></i></button>
+                    </div>
+                </div>
+                <div id="fullCalendarContainer">
+                    <!-- Dynamic Calendar will be injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Analytics -->
+        <div id="analytics" class="view-container fade-in">
+            <div class="view-header">
+                <h2>Analytics</h2>
+                <p>Detailed performance insights.</p>
+            </div>
+            <div class="dashboard-grid">
+                <div class="glass-card" style="grid-column: span 12;">
+                    <canvas id="detailedAnalyticsChart" height="400"></canvas>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal for New Task -->
+    <div class="modal" id="taskModal">
+        <div class="modal-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                <h2 style="font-size: 1.25rem; font-weight: 700;">Create New Task</h2>
+                <button class="icon-btn" id="closeModal"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="taskForm">
+                <div class="input-group">
+                    <label>Task Title</label>
+                    <input type="text" id="taskTitle" placeholder="e.g. Design System Update" required>
+                </div>
+                <div class="input-group">
+                    <label>Due Date</label>
+                    <input type="date" id="taskDate" required>
+                </div>
+                <div class="input-group">
+                    <label>Notes</label>
+                    <textarea id="taskDesc" rows="3" placeholder="Add some details..."></textarea>
+                </div>
+                <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                    <button type="button" class="btn btn-secondary" style="flex: 1;" id="cancelBtn">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">Create Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Date Picker Modal -->
+    <div class="date-picker-modal" id="datePickerModal">
+        <div class="date-picker-content card">
+            <div class="picker-years">
+                <button class="calendar-nav-btn" id="pickerPrevYear"><i class="fas fa-chevron-left"></i></button>
+                <div class="picker-year-display" id="pickerYearDisplay">2026</div>
+                <button class="calendar-nav-btn" id="pickerNextYear"><i class="fas fa-chevron-right"></i></button>
+            </div>
+            <div class="months-grid" id="monthsGrid">
+                <!-- Months injected here -->
+            </div>
+            <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end;">
+                <button class="btn btn-secondary" id="closePicker">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Task Detail Modal -->
+    <div class="detail-modal" id="detailModal">
+        <div class="detail-content card">
+            <button class="icon-btn" id="closeDetail" style="position: absolute; top: 1.5rem; right: 1.5rem; font-size: 1.25rem;">
+                <i class="fas fa-times"></i>
+            </button>
+            <div class="detail-header">
+                <input type="text" class="detail-title" id="detailTitle" placeholder="Task Title">
+            </div>
+            <div class="detail-toolbar">
+                <button class="toolbar-btn" id="btnBold" title="Bold">
+                    <i class="fas fa-bold"></i>
+                </button>
+                <button class="toolbar-btn" id="btnItalic" title="Italic">
+                    <i class="fas fa-italic"></i>
+                </button>
+                <button class="toolbar-btn" id="btnHighlight" title="Highlight Selection">
+                    <i class="fas fa-highlighter"></i>
+                </button>
+            </div>
+            <div class="detail-editor" id="detailEditor" contenteditable="true" placeholder="Start writing something amazing..."></div>
+            <div class="save-status" id="saveStatus">All changes saved</div>
+        </div>
+    </div>
+
+    <!-- Alarm Set Modal -->
+    <div class="modal" id="alarmModal">
+        <div class="modal-content" style="max-width: 350px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h2 style="font-size: 1.25rem; font-weight: 700;"><i class="fas fa-bell" style="color: #ef4444; margin-right: 0.5rem;"></i>Set Alarm</h2>
+                <button class="icon-btn" id="closeAlarmModal"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="input-group">
+                <label>Alarm Time</label>
+                <input type="time" id="alarmTimeInput" required>
+            </div>
+            <div class="input-group" style="margin-top: 1rem;">
+                <label>Alarm Sound</label>
+                <select id="alarmSoundSelect" class="form-select" style="width: 100%; padding: 0.5rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-glass);">
+                    <option value="default">Default Sound</option>
+                </select>
+            </div>
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                <button type="button" class="btn btn-secondary" style="flex: 1;" id="removeAlarmBtn">Remove</button>
+                <button type="button" class="btn btn-primary" style="flex: 1;" id="saveAlarmBtn">Save Alarm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alarm Ringing Modal -->
+    <div class="modal" id="ringingModal" style="z-index: 10000; background: rgba(0,0,0,0.8);">
+        <div class="modal-content" style="max-width: 400px; text-align: center; background: white; margin-top: 10vh;">
+            <div style="font-size: 4rem; color: #ef4444; margin-bottom: 1rem;">
+                <i class="fas fa-bell fa-shake"></i>
+            </div>
+            <h2 style="font-size: 1.75rem; font-weight: 800; color: #1e293b; margin-bottom: 0.5rem;">ALARM!</h2>
+            <p id="ringingTaskTitle" style="font-size: 1.25rem; font-weight: 500; color: #475569; margin-bottom: 2rem;">Task Name</p>
+            <button class="btn btn-primary w-100" id="stopAlarmBtn" style="font-size: 1.125rem; padding: 1rem;">Stop Alarm</button>
+        </div>
+    </div>
+    
+    <audio id="alarmAudio" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" loop preload="auto"></audio>
+
+    <script src="js/supabase-config.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
